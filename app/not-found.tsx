@@ -16,7 +16,7 @@ export default function NotFound() {
     <>
       {/* No `activeTab` — 404 doesn't belong to any section. */}
       <Masthead />
-      <main className="notfound">
+      <main id="main" className="notfound">
         <div className="notfound-inner">
           <p className="notfound-code">404</p>
           <h1 className="notfound-title">This page slipped the net.</h1>

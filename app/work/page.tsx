@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PROJECTS, getProjectAccent } from "@/lib/projects";
+import { accentVars } from "@/lib/accent";
+import { breadcrumbSchema, workIndexSchema } from "@/lib/jsonLd";
+import { pageMetadata } from "@/lib/pageMetadata";
+import JsonLd from "@/components/JsonLd";
 import PageEnter from "@/components/project/PageEnter";
+import Breadcrumb from "@/components/nav/Breadcrumb";
 import Masthead from "@/components/nav/Masthead";
 
 /**
@@ -12,28 +17,32 @@ import Masthead from "@/components/nav/Masthead";
  * trio is gone.
  */
 
-export const metadata: Metadata = {
-  title: "Work",
-  description: "Applied AI systems — built solo, shipped to production.",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Work: AI systems, desktop apps, and websites",
+  description: `${PROJECTS.length} projects I built solo: AI systems, desktop apps, a Shopify app, and websites. Each one ran, or still runs, for real.`,
+  path: "/work",
+});
 
 export default function WorkIndex() {
   return (
-    <main id="main" className="project-page">
+    <div className="project-page">
+      <JsonLd
+        data={[
+          workIndexSchema(PROJECTS),
+          breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Work", path: "/work" }]),
+        ]}
+      />
       <Masthead activeTab="work" />
 
+      <main id="main">
       <PageEnter>
         <div className="project-page-wrap project-page-wrap-wide">
-          <div className="project-page-crumb">
-            <Link href="/">home</Link>
-            <span aria-hidden="true">&nbsp;/&nbsp;</span>
-            <span>work</span>
-          </div>
+          <Breadcrumb trail={[{ label: "home", href: "/" }, { label: "work" }]} />
 
           <h1 className="work-index-title">Work</h1>
           <p className="work-index-tagline">
-            Applied AI systems — built solo, shipped to production. Each one ran (or runs) for real,
-            not as a demo.
+            AI systems, desktop apps, and websites. I built each one solo, and each one ran, or
+            still runs, for real.
           </p>
 
           <ul className="work-index-list">
@@ -44,7 +53,7 @@ export default function WorkIndex() {
                   <Link
                     href={`/work/${project.slug}`}
                     className="work-index-item"
-                    style={{ "--accent": accent.hex } as React.CSSProperties}
+                    style={accentVars(accent)}
                   >
                     <div className="work-index-item-top">
                       <span className="work-index-item-name">{project.name}</span>
@@ -59,10 +68,11 @@ export default function WorkIndex() {
           </ul>
         </div>
       </PageEnter>
+      </main>
 
       <footer className="project-page-footer">
         Mike Vidal · Miami · open to remote + freelance
       </footer>
-    </main>
+    </div>
   );
 }

@@ -1,6 +1,8 @@
 import ProjectBlobBanner from "./ProjectBlobBanner";
+import MotionToggle from "@/components/motion/MotionToggle";
 import type { Project } from "@/lib/projects";
 import type { Swatch } from "@/lib/looks";
+import { bannerScrim } from "@/lib/accent";
 
 /**
  * The big coloured banner at the top of every `/work/[slug]` page.
@@ -27,6 +29,7 @@ export default function ProjectHeroBanner({ project, accent }: ProjectHeroBanner
       style={{
         "--banner-accent": accent.hex,
         "--banner-accent-deep": accent.deep,
+        "--banner-scrim": bannerScrim(accent),
       } as React.CSSProperties}
     >
       <ProjectBlobBanner accent={accent} />
@@ -53,6 +56,9 @@ export default function ProjectHeroBanner({ project, accent }: ProjectHeroBanner
           <p className="project-hero-banner-tagline">{project.tagline}</p>
         </div>
       </div>
+
+      {/* Stops the drifting blob (and the home scene) for anyone who needs stillness. */}
+      <MotionToggle variant="label" className="project-hero-banner-motion" />
     </section>
   );
 }

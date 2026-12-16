@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { ImageResponse } from "next/og";
-import { OWNER_NAME, OWNER_ROLE, SITE_NAME } from "@/lib/siteConfig";
+import { OWNER_NAME, OWNER_ROLE } from "@/lib/siteConfig";
 
 /**
  * `app/opengraph-image.tsx` — Next 16's root Open Graph image convention.
@@ -17,7 +17,7 @@ import { OWNER_NAME, OWNER_ROLE, SITE_NAME } from "@/lib/siteConfig";
  * explicit `display: flex`; there are no rounded corners (brutalist = 90°).
  */
 
-export const alt = `${OWNER_NAME} — ${OWNER_ROLE} · ${SITE_NAME}`;
+export const alt = `${OWNER_NAME}, ${OWNER_ROLE}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -95,7 +95,7 @@ export default async function OpenGraphImage() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <div style={{ display: "flex", color: ACCENT }}>//</div>
+            <div style={{ display: "flex", color: ACCENT }}>{"//"}</div>
             <div style={{ display: "flex" }}>{OWNER_NAME}</div>
             <div style={{ display: "flex", color: DIM }}>{OWNER_ROLE}</div>
           </div>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProjectDemo as ProjectDemoData } from "@/lib/projects";
 import type { Swatch } from "@/lib/looks";
+import { accentVars } from "@/lib/accent";
 
 /**
  * Screenshot gallery — the `kind: "gallery"` demo variant, split out as a
@@ -42,14 +43,17 @@ type ProjectGalleryProps = {
 const small = (src: string) => src.replace(/\.webp$/, "-960.webp");
 
 export default function ProjectGallery({ demo, accent }: ProjectGalleryProps) {
-  const style = { "--accent": accent.hex } as React.CSSProperties;
+  const style = accentVars(accent);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const swipeX = useRef<number | null>(null);
   const [active, setActive] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
+  const [canScroll, setCanScroll] = useState(false);
 
   const count = demo.images.length;
+  // Tall app windows: narrower frames in the window's own shape, one native-size file each.
+  const portrait = demo.shape === "portrait";
 
   /** Scroll the strip by ±one frame (first figure's width + gap). */
   const nudge = (dir: 1 | -1) => {
@@ -70,6 +74,18 @@ export default function ProjectGallery({ demo, accent }: ProjectGalleryProps) {
     dialogRef.current?.showModal();
   };
   const close = () => dialogRef.current?.close();
+
+  // Strip arrows only while the frames overflow the row (the observer also
+  // fires once on attach, so this covers first paint and every resize).
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const observer = new ResizeObserver(() => {
+      setCanScroll(strip.scrollWidth > strip.clientWidth + 1);
+    });
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, []);
 
   // Scroll lock while the lightbox is open. The dialog's `close` event
   // (ESC included) funnels through onClose below, so this stays in sync.
@@ -97,8 +113,12 @@ export default function ProjectGallery({ demo, accent }: ProjectGalleryProps) {
   const current = demo.images[active];
 
   return (
-    <section className="project-gallery" style={style} aria-label="Product screenshots">
-      {count > 1 && (
+    <section
+      className={portrait ? "project-gallery project-gallery--portrait" : "project-gallery"}
+      style={style}
+      aria-label="Product screenshots"
+    >
+      {canScroll && (
         <>
           <button
             type="button"
@@ -131,8 +151,8 @@ export default function ProjectGallery({ demo, accent }: ProjectGalleryProps) {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={img.src}
-                  srcSet={`${small(img.src)} 960w, ${img.src} 1920w`}
-                  sizes="(max-width: 820px) 84vw, 620px"
+                  srcSet={portrait ? undefined : `${small(img.src)} 960w, ${img.src} 1920w`}
+                  sizes={portrait ? undefined : "(max-width: 820px) 84vw, 620px"}
                   alt={img.alt}
                   loading={i === 0 ? "eager" : "lazy"}
                   fetchPriority={i === 0 ? "high" : "auto"}

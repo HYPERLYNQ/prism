@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { OWNER_EMAIL } from "@/lib/siteConfig";
+import { useModalFocus } from "@/components/a11y/useModalFocus";
 
 /**
  * Project-inquiry lead capture on the home page. Two presentations, one form:
@@ -25,6 +26,9 @@ export default function HomeInquiry() {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false); // mobile sheet only
+  const panelRef = useRef<HTMLDivElement>(null);
+  // The sheet only opens on phones; on desktop the form is inline and this never runs.
+  useModalFocus(open, panelRef);
 
   // Lock body scroll + allow Escape while the mobile sheet is open.
   useEffect(() => {
@@ -73,6 +77,7 @@ export default function HomeInquiry() {
         className="home-inq-trigger"
         aria-expanded={open}
         aria-controls="home-inq-panel"
+        aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
         <span className="home-inq-dot" aria-hidden="true" />
@@ -89,7 +94,16 @@ export default function HomeInquiry() {
         onClick={() => setOpen(false)}
       />
 
-      <div id="home-inq-panel" className="home-inq-panel">
+      {/* Dialog semantics only while the phone sheet is up; inline on desktop
+          it is ordinary page content. */}
+      <div
+        id="home-inq-panel"
+        className="home-inq-panel"
+        ref={panelRef}
+        role={open ? "dialog" : undefined}
+        aria-modal={open ? true : undefined}
+        aria-label={open ? "Project inquiry" : undefined}
+      >
         <span className="home-inq-handle" aria-hidden="true" />
         <button
           type="button"
@@ -101,7 +115,7 @@ export default function HomeInquiry() {
         </button>
 
         {status === "ok" ? (
-          <p className="home-inq-done">
+          <p className="home-inq-done" role="status">
             <span className="home-inq-dot" aria-hidden="true" />
             Got it — I&rsquo;ll reply within a day.
           </p>
@@ -130,6 +144,8 @@ export default function HomeInquiry() {
                 aria-label="Your email"
                 autoComplete="email"
                 required
+                aria-invalid={status === "error" ? true : undefined}
+                aria-describedby={status === "error" ? "home-inq-err" : undefined}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -137,7 +153,7 @@ export default function HomeInquiry() {
                 type="submit"
                 className="home-inq-send"
                 disabled={status === "sending"}
-                aria-label="Send inquiry"
+                aria-label={status === "sending" ? "Sending inquiry" : "Send inquiry"}
               >
                 {status === "sending" ? "···" : "→"}
               </button>
@@ -155,7 +171,7 @@ export default function HomeInquiry() {
             />
 
             {status === "error" && (
-              <p className="home-inq-err" role="alert">
+              <p id="home-inq-err" className="home-inq-err" role="alert">
                 {error} <a href={`mailto:${OWNER_EMAIL}`}>email instead →</a>
               </p>
             )}

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPost, getPostSlugs } from "@/lib/blog";
-import { blogPostingSchema } from "@/lib/jsonLd";
+import { blogPostingSchema, breadcrumbSchema } from "@/lib/jsonLd";
+import { pageMetadata } from "@/lib/pageMetadata";
+import JsonLd from "@/components/JsonLd";
 import PageEnter from "@/components/project/PageEnter";
+import Breadcrumb from "@/components/nav/Breadcrumb";
 import Masthead from "@/components/nav/Masthead";
 
 /**
@@ -27,24 +29,14 @@ export async function generateMetadata(
   if (!post) return { title: "Not found" };
 
   const { meta } = post;
-  const canonical = `/blog/${slug}`;
-  return {
+  return pageMetadata({
     title: meta.title,
     description: meta.description,
+    path: `/blog/${slug}`,
+    type: "article",
+    article: { publishedTime: meta.date, modifiedTime: meta.updated ?? meta.date, tags: meta.tags },
     keywords: meta.tags,
-    alternates: { canonical },
-    openGraph: {
-      type: "article",
-      url: canonical,
-      title: meta.title,
-      description: meta.description,
-      publishedTime: meta.date,
-      modifiedTime: meta.updated ?? meta.date,
-      authors: ["Mike Vidal"],
-      tags: meta.tags,
-    },
-    twitter: { card: "summary_large_image", title: meta.title, description: meta.description },
-  };
+  });
 }
 
 const fmtDate = (iso: string) =>
@@ -60,20 +52,25 @@ export default async function BlogPost({ params }: { params: Promise<RouteParams
   const { meta, Content } = post;
 
   return (
-    <main id="main" className="project-page">
-      {/* BlogPosting structured data — typed from post metadata, no user input. */}
-      <script type="application/ld+json">{JSON.stringify(blogPostingSchema(meta, slug))}</script>
+    <div className="project-page">
+      <JsonLd
+        data={[
+          blogPostingSchema(meta, slug),
+          breadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Writing", path: "/blog" },
+            { name: meta.title, path: `/blog/${slug}` },
+          ]),
+        ]}
+      />
       <Masthead activeTab="writing" />
 
+      <main id="main">
       <PageEnter>
         <article className="project-page-wrap">
-          <div className="project-page-crumb">
-            <Link href="/">home</Link>
-            <span aria-hidden="true">&nbsp;/&nbsp;</span>
-            <Link href="/blog">writing</Link>
-            <span aria-hidden="true">&nbsp;/&nbsp;</span>
-            <span>{slug}</span>
-          </div>
+          <Breadcrumb
+            trail={[{ label: "home", href: "/" }, { label: "writing", href: "/blog" }, { label: slug }]}
+          />
 
           <header className="blog-post-head">
             <h1 className="blog-post-title">{meta.title}</h1>
@@ -103,8 +100,9 @@ export default async function BlogPost({ params }: { params: Promise<RouteParams
           </div>
         </article>
       </PageEnter>
+      </main>
 
       <footer className="project-page-footer">Mike Vidal · Miami · open to remote + freelance</footer>
-    </main>
+    </div>
   );
 }

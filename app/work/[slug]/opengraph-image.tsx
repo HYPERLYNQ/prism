@@ -21,6 +21,8 @@ import { OG_IMAGE_SIZE, OWNER_NAME, OWNER_ROLE, SITE_NAME } from "@/lib/siteConf
 
 export const size = OG_IMAGE_SIZE;
 export const contentType = "image/png";
+/** Read out by screen readers where the link is shared. The card repeats the page title. */
+export const alt = `Title card for a case study by ${OWNER_NAME}`;
 
 type RouteParams = { slug: string };
 

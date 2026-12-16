@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getAllPostsMeta } from "@/lib/blog";
 import PageEnter from "@/components/project/PageEnter";
+import { blogIndexSchema, breadcrumbSchema } from "@/lib/jsonLd";
+import { pageMetadata } from "@/lib/pageMetadata";
+import JsonLd from "@/components/JsonLd";
+import Breadcrumb from "@/components/nav/Breadcrumb";
 import Masthead from "@/components/nav/Masthead";
 
 /**
@@ -10,11 +14,11 @@ import Masthead from "@/components/nav/Masthead";
  * editorial type).
  */
 
-export const metadata: Metadata = {
-  title: "Writing",
-  description: "Notes on applied AI — LLM pipelines, agents, and shipping real systems.",
-  alternates: { canonical: "/blog" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Writing: notes on applied AI",
+  description: "Notes on applied AI: LLM pipelines, agents, and what it takes to ship real systems.",
+  path: "/blog",
+});
 
 const fmtDate = (iso: string) =>
   new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric" }).format(
@@ -25,16 +29,19 @@ export default async function BlogIndex() {
   const posts = await getAllPostsMeta();
 
   return (
-    <main id="main" className="project-page">
+    <div className="project-page">
+      <JsonLd
+        data={[
+          blogIndexSchema(posts),
+          breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Writing", path: "/blog" }]),
+        ]}
+      />
       <Masthead activeTab="writing" />
 
+      <main id="main">
       <PageEnter>
         <div className="project-page-wrap project-page-wrap-wide">
-          <div className="project-page-crumb">
-            <Link href="/">home</Link>
-            <span aria-hidden="true">&nbsp;/&nbsp;</span>
-            <span>writing</span>
-          </div>
+          <Breadcrumb trail={[{ label: "home", href: "/" }, { label: "writing" }]} />
 
           <h1 className="work-index-title">Writing</h1>
           <p className="work-index-tagline">
@@ -42,7 +49,7 @@ export default async function BlogIndex() {
           </p>
 
           {posts.length === 0 ? (
-            <p className="blog-empty">No posts yet — first one's coming.</p>
+            <p className="blog-empty">No posts yet. The first one is on its way.</p>
           ) : (
             <ul className="blog-list">
               {posts.map(({ slug, meta }) => (
@@ -65,8 +72,9 @@ export default async function BlogIndex() {
           )}
         </div>
       </PageEnter>
+      </main>
 
       <footer className="project-page-footer">Mike Vidal · Miami · open to remote + freelance</footer>
-    </main>
+    </div>
   );
 }

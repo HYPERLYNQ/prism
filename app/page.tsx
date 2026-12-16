@@ -1,22 +1,26 @@
+import type { Metadata } from "next";
 import Hero from "@/components/Hero";
+import JsonLd from "@/components/JsonLd";
 import Masthead from "@/components/nav/Masthead";
-import { personSchema } from "@/lib/jsonLd";
+import { personSchema, websiteSchema } from "@/lib/jsonLd";
+import { pageMetadata } from "@/lib/pageMetadata";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/siteConfig";
 
 /**
- * Home route — renders the WebGL `Hero` and emits the site's `Person`
- * JSON-LD structured data so search engines can build a knowledge-card-style
- * result for "Mike Vidal AI Engineer".
+ * Home route — renders the WebGL `Hero` and emits the `Person` and `WebSite`
+ * structured data that the rest of the site's schema points back to.
  */
+
+export const metadata: Metadata = {
+  ...pageMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/" }),
+  // The full title as written: the root template would append the name twice.
+  title: { absolute: SITE_TITLE },
+};
+
 export default function Home() {
-  const schema = personSchema();
   return (
     <>
-      {/*
-        Structured data — JSON-LD for the site owner (Person).
-        Content is JSON.stringify'd from typed constants with no user input
-        anywhere in the chain, so there's no XSS surface.
-      */}
-      <script type="application/ld+json">{JSON.stringify(schema)}</script>
+      <JsonLd data={[personSchema(), websiteSchema()]} />
       {/* No `activeTab` — the home page is the wordmark's anchor, not a tab. */}
       <Masthead />
       <Hero />

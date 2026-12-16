@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FINISHES, SWATCHES, type MatName, type Swatch } from "@/lib/looks";
+import { useModalFocus } from "@/components/a11y/useModalFocus";
+import MotionToggle from "@/components/motion/MotionToggle";
 import type { RenderMode } from "./sceneTypes";
 
 /** Render-mode chips, in display order. Mutually exclusive (radio). */
@@ -57,6 +59,7 @@ export default function LookConsole(props: LookConsoleProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ startY: number; dy: number } | null>(null);
+  useModalFocus(open, panelRef);
 
   // Outside-click + Escape close. The panel button stops propagation on its
   // own click so toggling doesn't immediately re-close.
@@ -148,16 +151,16 @@ export default function LookConsole(props: LookConsoleProps) {
           rows reuse the .lp-* class names from the original LookPanel so
           the swatch chips/grids inherit their styling.
 
-          Disclosure semantics, not dialog: the toggle button already has
-          aria-expanded + aria-controls pointing here, which is the
-          correct disclosure pattern. The previous role="dialog" set the
-          wrong AT expectation (focus trap, focus return, inert siblings)
-          which wasn't implemented. `inert` removes the panel from the AT
-          tree + focus order when closed. */}
+          A dialog: `useModalFocus` moves focus into the panel on open,
+          keeps Tab inside it and returns focus to the Look button on close
+          (Escape and an outside click both close). `inert` removes the
+          closed panel from the focus order and the accessibility tree. */}
       <div
         ref={panelRef}
         className="look-console-panel"
         id="look-console-panel"
+        role="dialog"
+        aria-modal="true"
         aria-label="Look picker"
         inert={!open}
         onTouchStart={onTouchStart}
@@ -218,6 +221,7 @@ export default function LookConsole(props: LookConsoleProps) {
         </SwatchRow>
         <SwatchRow label="motion">
           <div className="lp-chips">
+            <MotionToggle variant="chip" className="mb" />
             <button
               type="button"
               className="mb"
@@ -247,6 +251,7 @@ export default function LookConsole(props: LookConsoleProps) {
         className="look-console-btn"
         aria-expanded={open}
         aria-controls="look-console-panel"
+        aria-haspopup="dialog"
         onClick={(e) => {
           e.stopPropagation();
           setOpen((o) => !o);
@@ -309,6 +314,7 @@ function SwatchGrid({
             type="button"
             className="sw"
             title={swatch.name}
+            aria-label={`${label} color: ${swatch.name}`}
             aria-pressed={activeName === swatch.name}
             style={{ "--sw": swatch.hex } as React.CSSProperties}
             onClick={() => onPick(swatch)}

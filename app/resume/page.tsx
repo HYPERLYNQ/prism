@@ -9,6 +9,9 @@ import {
   OWNER_GITHUB,
   SITE_URL,
 } from "@/lib/siteConfig";
+import { breadcrumbSchema, personSchema, profilePageSchema } from "@/lib/jsonLd";
+import { pageMetadata } from "@/lib/pageMetadata";
+import JsonLd from "@/components/JsonLd";
 import Masthead from "@/components/nav/Masthead";
 import ResumePrintButton from "./ResumePrintButton";
 
@@ -23,11 +26,11 @@ import ResumePrintButton from "./ResumePrintButton";
  * any update to `lib/projects.ts` shows up on the resume next deploy.
  */
 
-export const metadata: Metadata = {
-  title: "Resume",
-  description: `Resume for ${OWNER_NAME} — ${OWNER_ROLE}. ${PROJECTS.length} solo projects shipped or in active build.`,
-  alternates: { canonical: "/resume" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: `Resume: ${OWNER_ROLE}`,
+  description: `Resume of ${OWNER_NAME}, ${OWNER_ROLE} in Miami. ${PROJECTS.length} solo projects, shipped or in active build, with stack, education and writing.`,
+  path: "/resume",
+});
 
 export default function ResumePage() {
   // Aggregate technologies across projects into a tighter "skills" line. Use a
@@ -69,8 +72,15 @@ export default function ResumePage() {
     <>
       {/* Masthead is hidden in print via @media print { .masthead { display: none } }
           (see globals.css) so the saved PDF starts at the resume name. */}
+      <JsonLd
+        data={[
+          profilePageSchema("/resume"),
+          personSchema(),
+          breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Resume", path: "/resume" }]),
+        ]}
+      />
       <Masthead activeTab="resume" />
-      <main className="resume">
+      <main id="main" className="resume">
         <header className="resume-header">
         <div className="resume-header-l">
           <h1 className="resume-name">{OWNER_NAME}</h1>
@@ -108,11 +118,11 @@ export default function ResumePage() {
         <h2 className="resume-h2">Selected work</h2>
         <ul className="resume-projects">
           {PROJECTS.map((project) => {
-            // The role is "Solo — founder, engineer, shipped to App Store"; the
+            // The role is "Solo: founder and engineer, shipped to the App Store"; the
             // lead ("Solo") is the load-bearing part. Split off the detail so the
             // mobile meta line can hide it (it's what wraps), keeping the full
             // role on desktop / the PDF.
-            const dash = project.role.indexOf("—");
+            const dash = project.role.indexOf(":");
             const roleLead = dash === -1 ? project.role : project.role.slice(0, dash).trim();
             const roleDetail = dash === -1 ? "" : project.role.slice(dash + 1).trim();
             return (
@@ -124,7 +134,7 @@ export default function ResumePage() {
                 <span className="resume-project-meta">
                   {project.year} · {roleLead}
                   {roleDetail && (
-                    <span className="resume-project-role-detail"> — {roleDetail}</span>
+                    <span className="resume-project-role-detail">: {roleDetail}</span>
                   )}
                 </span>
               </div>

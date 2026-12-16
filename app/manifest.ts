@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { OWNER_ROLE, SITE_NAME } from "@/lib/siteConfig";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/siteConfig";
 
 /**
  * `app/manifest.ts` — Next's web app manifest convention (`/manifest.webmanifest`).
@@ -12,9 +12,9 @@ import { OWNER_ROLE, SITE_NAME } from "@/lib/siteConfig";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${SITE_NAME} — ${OWNER_ROLE}`,
+    name: SITE_TITLE,
     short_name: SITE_NAME,
-    description: "Applied AI — LLM-powered systems shipped to production.",
+    description: SITE_DESCRIPTION,
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

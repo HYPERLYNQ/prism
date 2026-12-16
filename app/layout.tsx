@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
-import { OWNER_NAME, OWNER_ROLE, SITE_NAME, SITE_URL } from "@/lib/siteConfig";
+import { OWNER_NAME, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/siteConfig";
 import "./globals.css";
 
 /**
@@ -9,8 +9,10 @@ import "./globals.css";
  * Responsibilities:
  *   • Load Space Grotesk + JetBrains Mono via `next/font` so they're inlined,
  *     subset-tuned, and exposed as CSS variables (`--font-grotesk`, `--font-mono`).
- *   • Declare the site-wide `Metadata` (title, description, openGraph + twitter
- *     defaults). Per-page metadata in route segments merges on top of this.
+ *   • Declare the site-wide `Metadata` defaults (title template, description,
+ *     share card). Each route sets its own canonical URL and share tags through
+ *     `pageMetadata`; no canonical lives here, because a page without its own
+ *     would inherit it and claim to be a copy of the home page.
  *   • Declare the viewport theme colour so mobile browsers tint their chrome.
  */
 
@@ -27,18 +29,14 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
-const description = "Applied AI — LLM-powered systems shipped to production. Solo.";
-/* `OWNER_NAME` === `SITE_NAME` post brand-consolidation, so the title is just
- * "Mike Vidal — AI Engineer" rather than the duplicated triple. */
-const fullTitle = `${OWNER_NAME} — ${OWNER_ROLE}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: fullTitle,
+    default: SITE_TITLE,
     template: `%s · ${SITE_NAME}`,
   },
-  description,
+  description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   authors: [{ name: OWNER_NAME, url: SITE_URL }],
   creator: OWNER_NAME,
@@ -52,19 +50,18 @@ export const metadata: Metadata = {
     "agentic pipelines",
     OWNER_NAME,
   ],
-  alternates: { canonical: "/" },
+  alternates: { types: { "application/rss+xml": "/feed.xml" } },
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: SITE_URL,
     siteName: SITE_NAME,
-    title: fullTitle,
-    description,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: fullTitle,
-    description,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
   robots: { index: true, follow: true },
 };

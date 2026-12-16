@@ -72,6 +72,19 @@ export const SWATCHES: Swatch[] = [
   { name: "ink",          hex: "#0A0E14", deep: "#040608", dark: true  },
 ];
 
+/**
+ * Project accents that are NOT in the hero picker. Same atelier-moderne family
+ * as the six above, on the hue slots those leave free (blue, periwinkle, green,
+ * pink). Kept out of `SWATCHES` so the picker stays at ten on one row; used
+ * only by `getProjectAccent` in `projects.ts`.
+ */
+export const PROJECT_ACCENTS: Swatch[] = [
+  { name: "cobalt",     hex: "#2F5AAE", deep: "#1E3E7C", dark: true  },
+  { name: "periwinkle", hex: "#8189D8", deep: "#5A62A8", dark: false },
+  { name: "moss",       hex: "#5C8250", deep: "#3D5A36", dark: true  },
+  { name: "orchid",     hex: "#B45596", deep: "#7E3768", dark: true  },
+];
+
 /** Default finish when the page first loads. */
 export const DEFAULT_FINISH: MatName = "chrome";
 /** Default background swatch when the page first loads. */

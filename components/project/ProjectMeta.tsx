@@ -1,5 +1,6 @@
 import type { Project } from "@/lib/projects";
 import type { Swatch } from "@/lib/looks";
+import { accentVars } from "@/lib/accent";
 
 /**
  * The body section of a project page — everything between the gradient
@@ -26,7 +27,7 @@ type ProjectMetaProps = {
 };
 
 export default function ProjectMeta({ project, accent }: ProjectMetaProps) {
-  const accentStyle = { "--accent": accent.hex } as React.CSSProperties;
+  const accentStyle = accentVars(accent);
   const summaryParagraphs = project.summary.split("\n\n");
 
   return (

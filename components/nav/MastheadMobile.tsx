@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { PROJECTS } from "@/lib/projects";
 import { OWNER_EMAIL, OWNER_GITHUB, OWNER_LOCATION } from "@/lib/siteConfig";
+import { useModalFocus } from "@/components/a11y/useModalFocus";
 import type { MastheadTab } from "./Masthead";
 
 /**
@@ -33,8 +34,13 @@ export default function MastheadMobile({ activeTab, activeProject }: Props) {
   const [workOpen, setWorkOpen] = useState(Boolean(activeProject));
   // The sheet is portalled to <body> (see the return) — only after mount, so SSR
   // and the first client render match.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalFocus(open, panelRef);
 
   // Lock body scroll while the sheet is up.
   useEffect(() => {
@@ -67,21 +73,17 @@ export default function MastheadMobile({ activeTab, activeProject }: Props) {
         className="masthead-burger"
         aria-expanded={open}
         aria-controls="masthead-sheet"
+        aria-haspopup="dialog"
         aria-label="Open menu"
         onClick={() => setOpen(true)}
       >
         <span aria-hidden="true" className="masthead-burger-glyph">≡</span>
       </button>
 
-      {/* Disclosure region, not a dialog. The previous role="dialog"
-          aria-modal="true" pair set the expectation of a full dialog
-          contract (focus trap, focus return, inert siblings, reachable
-          close button) which wasn't implemented. The burger already has
-          aria-expanded + aria-controls — that's the disclosure pattern
-          and it's what this UI actually is. `inert` is supported in
-          every modern browser (Safari 15.5+, Chrome 102+, Firefox 112+)
-          and removes the panel from the AT tree + focus order when
-          closed, which is the correct semantics for a hidden disclosure.
+      {/* A modal dialog: the sheet covers the page and locks scroll, so
+          `useModalFocus` moves focus into the panel, keeps Tab inside it and
+          returns focus to the burger on close. `inert` takes the closed
+          sheet out of the focus order and the accessibility tree.
 
           PORTALLED TO <body>: the sheet is `position: fixed`, but the
           masthead it'd otherwise nest in has `backdrop-filter`, which makes
@@ -95,6 +97,8 @@ export default function MastheadMobile({ activeTab, activeProject }: Props) {
           <div
             id="masthead-sheet"
             className={`masthead-sheet${open ? " is-open" : ""}`}
+            role="dialog"
+            aria-modal="true"
             aria-label="Menu"
             inert={!open}
           >
@@ -105,13 +109,13 @@ export default function MastheadMobile({ activeTab, activeProject }: Props) {
           tabIndex={-1}
           onClick={close}
         />
-        <div className="masthead-sheet-panel">
+        <div className="masthead-sheet-panel" ref={panelRef}>
           <div className="masthead-sheet-head">
             <span className="masthead-sheet-eyebrow">Menu</span>
             <button
               type="button"
               className="masthead-sheet-close"
-              aria-label="Close"
+              aria-label="Close menu"
               onClick={close}
             >
               <span aria-hidden="true">×</span>

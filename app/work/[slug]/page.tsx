@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PROJECTS, getProject, getProjectAccent } from "@/lib/projects";
-import { creativeWorkSchema } from "@/lib/jsonLd";
+import { accentVars } from "@/lib/accent";
+import { breadcrumbSchema, creativeWorkSchema } from "@/lib/jsonLd";
+import { pageMetadata } from "@/lib/pageMetadata";
+import JsonLd from "@/components/JsonLd";
 import ProjectAnimator from "@/components/project/ProjectAnimator";
 import ProjectHeroBanner from "@/components/project/ProjectHeroBanner";
 import ProjectDemo from "@/components/project/ProjectDemo";
 import ProjectMeta from "@/components/project/ProjectMeta";
 import ProjectPrevNext from "@/components/project/ProjectPrevNext";
+import Breadcrumb from "@/components/nav/Breadcrumb";
 import Masthead from "@/components/nav/Masthead";
 
 /**
@@ -37,26 +40,16 @@ export async function generateMetadata(
   const project = getProject(slug);
   if (!project) return { title: "Not found" };
 
-  const canonical = `/work/${project.slug}`;
-  const title = project.name;
-  const description = project.tagline;
-
-  return {
-    title,
-    description,
-    alternates: { canonical },
-    openGraph: {
-      type: "article",
-      url: canonical,
-      title,
-      description,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-    },
-  };
+  // "posted: An AI community manager for agencies" — the name plus the
+  // tagline's first sentence, so the search result says what the project is.
+  const descriptor = project.tagline.split(". ")[0].replace(/\.$/, "");
+  return pageMetadata({
+    title: `${project.name}: ${descriptor}`,
+    description: project.tagline,
+    path: `/work/${project.slug}`,
+    type: "article",
+    keywords: project.stack,
+  });
 }
 
 export default async function ProjectPage({ params }: { params: Promise<RouteParams> }) {
@@ -68,36 +61,35 @@ export default async function ProjectPage({ params }: { params: Promise<RoutePar
 
   const accent = getProjectAccent(project.slug);
 
-  const schema = creativeWorkSchema(project);
 
   return (
-    <main
-      id="main"
+    <div
       className="project-page project-page-banner"
       // Page-level accent — read by every nested rule (progress bar, status
       // badge, section numbers, stack chips, CTA card). Single source of truth
       // for the project's brand colour on the page.
-      style={{ "--accent": accent.hex } as React.CSSProperties}
+      style={accentVars(accent)}
     >
-      {/*
-        Structured data — JSON-LD for this project (CreativeWork).
-        Content is JSON.stringify'd from typed project data with no user input
-        anywhere in the chain, so there's no XSS surface.
-      */}
-      <script type="application/ld+json">{JSON.stringify(schema)}</script>
+      <JsonLd
+        data={[
+          creativeWorkSchema(project),
+          breadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Work", path: "/work" },
+            { name: project.name, path: `/work/${project.slug}` },
+          ]),
+        ]}
+      />
       <Masthead activeTab="work" activeProject={project.slug} />
 
+      <main id="main">
       <ProjectAnimator routeKey={project.slug}>
         <ProjectHeroBanner project={project} accent={accent} />
 
         <div className="project-page-wrap">
-          <div className="project-page-crumb">
-            <Link href="/">home</Link>
-            <span aria-hidden="true">&nbsp;/&nbsp;</span>
-            <Link href="/work">work</Link>
-            <span aria-hidden="true">&nbsp;/&nbsp;</span>
-            <span>{project.slug}</span>
-          </div>
+          <Breadcrumb
+            trail={[{ label: "home", href: "/" }, { label: "work", href: "/work" }, { label: project.slug }]}
+          />
 
           {/* Demo embed — highest-leverage proof for in-build/private projects.
               Renders nothing until a `demo` field lands on the project. */}
@@ -108,10 +100,11 @@ export default async function ProjectPage({ params }: { params: Promise<RoutePar
           <ProjectPrevNext currentSlug={project.slug} />
         </div>
       </ProjectAnimator>
+      </main>
 
       <footer className="project-page-footer">
         Mike Vidal · Miami · open to remote + freelance
       </footer>
-    </main>
+    </div>
   );
 }

@@ -39,9 +39,9 @@ export async function GET() {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>${esc(SITE_NAME)} — Writing</title>
+    <title>${esc(SITE_NAME)} · Writing</title>
     <link>${SITE_URL}/blog</link>
-    <description>Notes on applied AI — LLM pipelines, agents, and shipping real systems. By ${esc(OWNER_NAME)}.</description>
+    <description>Notes on applied AI: LLM pipelines, agents, and shipping real systems. By ${esc(OWNER_NAME)}.</description>
     <language>en-us</language>
     <lastBuildDate>${new Date(`${updated}T00:00:00Z`).toUTCString()}</lastBuildDate>
     <atom:link href="${SITE_URL}/feed.xml" rel="self" type="application/rss+xml" />

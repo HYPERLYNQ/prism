@@ -113,14 +113,14 @@ export default function Hero() {
       id="main"
       className={`hero-root${webglFailed ? " webgl-failed" : ""}${ready ? " is-ready" : ""}`}
     >
-      <h1 className="sr-only">Mike Vidal — AI Engineer</h1>
+      <h1 className="sr-only">Mike Vidal, AI Engineer</h1>
       {/* Crawlable description — the hero's value-prop phrases are WebGL geometry,
           not DOM text, so without this the home page has almost no indexable copy. */}
       <p className="sr-only">
-        Applied-AI engineer based in Miami, open to remote roles and freelance. I ship LLM-powered
-        systems to production — multi-stage pipelines, tool-use, structured
-        output, and human-in-the-loop workflows — building real, deployed
-        products rather than demos.
+        I&apos;m an applied-AI engineer in Miami, open to remote roles and freelance work. I ship
+        LLM-powered systems to production: multi-stage pipelines, tool use, structured output,
+        and human-in-the-loop workflows. I also build desktop apps, a Shopify app, and websites.
+        All of it is real, deployed work.
       </p>
 
       <canvas ref={canvasRef} className="hero-canvas" />

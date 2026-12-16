@@ -8,6 +8,8 @@ import {
   type MatName,
   type Swatch,
 } from "@/lib/looks";
+import { isMotionPaused, subscribeMotionPaused } from "@/lib/motionPreference";
+import { pageInks } from "@/lib/pageInk";
 import {
   BASE_Z,
   BREATH_AMP,
@@ -587,6 +589,13 @@ export function useHeroScene(
         document.body.classList.toggle("dark", swatch.dark);
         document.documentElement.style.setProperty("--bg", swatch.hex);
         document.documentElement.style.setProperty("--bg-deep", swatch.deep);
+        // Text colours that read on this background. Set on <body>, because
+        // `body.dark` declares its own inks there and would win over <html>.
+        const inks = pageInks(swatch);
+        document.body.style.setProperty("--ink", inks.ink);
+        document.body.style.setProperty("--ink-2", inks.ink2);
+        document.body.style.setProperty("--ink-3", inks.ink3);
+        document.body.classList.toggle("flat-surfaces", inks.flatSurfaces);
         document.querySelector('meta[name="theme-color"]')?.setAttribute("content", swatch.hex);
         renderer.toneMappingExposure = swatch.dark ? 1.18 : 1.0;
         // Re-derive every flat-overlay colour (ascii glyphs + point clouds) so
@@ -652,7 +661,19 @@ export function useHeroScene(
     // without ambushing them with autonomous animation they didn't ask for.
     const prefersReducedMotion =
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) {
+
+    // The visitor's pause button (see lib/motionPreference). While paused the
+    // loop keeps drawing but scene time stands still, so nothing moves on its
+    // own; resuming resets the timer's reference so there is no jump.
+    let motionPaused = isMotionPaused();
+    const unsubscribeMotion = subscribeMotionPaused(() => {
+      motionPaused = isMotionPaused();
+      if (!motionPaused) timer.reset();
+    });
+    // Arriving already paused skips the load-in, the same as reduced motion:
+    // with time stopped the boot sequence would never finish.
+    const calmStart = prefersReducedMotion || motionPaused;
+    if (calmStart) {
       // Skip the off-screen-left swoop the camera would otherwise do — park it
       // at home position so the first rendered frame is already at rest.
       camera.position.set(0, 0, baseZ);
@@ -682,7 +703,7 @@ export function useHeroScene(
         // compiles to solid chrome. It replaces the camera swoop-in as the
         // first-load reveal (cleaner than running both), so park the camera at
         // home. Skipped under reduced motion (those users get the static hero).
-        if (!prefersReducedMotion) {
+        if (!calmStart) {
           bootActive = true;
           bootClock = 0;
           asciiMix = 0;
@@ -725,8 +746,8 @@ export function useHeroScene(
 
     function animate(): void {
       raf = requestAnimationFrame(animate);
-      timer.update();
-      const dt = Math.min(MAX_DT, timer.getDelta());
+      if (!motionPaused) timer.update();
+      const dt = motionPaused ? 0 : Math.min(MAX_DT, timer.getDelta());
       const t = timer.getElapsed();
 
       // ASCII boot dissolve — structured EXACTLY like the prototype: the boot
@@ -1090,6 +1111,7 @@ export function useHeroScene(
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      unsubscribeMotion();
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("touchmove", onTouchMove);
@@ -1115,9 +1137,10 @@ export function useHeroScene(
       composer.dispose();
       renderer.dispose();
       // The hero may have set a dark theme or custom bg vars — clean up after ourselves.
-      document.body.classList.remove("dark");
+      document.body.classList.remove("dark", "flat-surfaces");
       document.documentElement.style.removeProperty("--bg");
       document.documentElement.style.removeProperty("--bg-deep");
+      for (const ink of ["--ink", "--ink-2", "--ink-3"]) document.body.style.removeProperty(ink);
     };
     // Effect runs once on mount. We use refs / closure to react to React-state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps

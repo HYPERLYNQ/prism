@@ -1,5 +1,6 @@
 import type { ProjectDemo as ProjectDemoData } from "@/lib/projects";
 import type { Swatch } from "@/lib/looks";
+import { accentVars } from "@/lib/accent";
 import ProjectGallery from "./ProjectGallery";
 
 /**
@@ -23,7 +24,7 @@ type ProjectDemoProps = {
 export default function ProjectDemo({ demo, accent }: ProjectDemoProps) {
   if (!demo) return null;
 
-  const style = { "--accent": accent.hex } as React.CSSProperties;
+  const style = accentVars(accent);
 
   // Gallery — 2-3 product screenshots as an editorial figure set: lead shot
   // full-width, the rest two-up. Captions reuse the meta-key voice (small

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { MarchingCubes } from "three/addons/objects/MarchingCubes.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { Swatch } from "@/lib/looks";
+import { isMotionPaused, subscribeMotionPaused } from "@/lib/motionPreference";
 
 /**
  * Glossy 3D lava-lamp blob — animated MarchingCubes isosurface with real
@@ -48,6 +49,30 @@ type ProjectBlobBannerProps = {
 };
 
 const NB = 6; // metaball field points: 4 centre + 2 pinch-off
+
+/** How far the blob reaches from its centre, per unit of mesh scale (its body plus the droplets it sheds). */
+const BLOB_REACH = 0.48;
+/** Least drift room, as a fraction of the banner's half-width, worth keeping the blob clear of the text for. */
+const MIN_DRIFT_BAND = 0.08;
+
+/**
+ * Right and bottom edges, in viewport pixels, of the text lines inside a
+ * block. Tighter than the block's own box, which runs the full width of the
+ * column.
+ */
+function textEdges(block: Element): { right: number; bottom: number } {
+  const range = document.createRange();
+  const edges = { right: 0, bottom: 0 };
+  for (const line of block.children) {
+    range.selectNodeContents(line);
+    for (const rect of range.getClientRects()) {
+      if (rect.width <= 1) continue;
+      edges.right = Math.max(edges.right, rect.right);
+      edges.bottom = Math.max(edges.bottom, rect.bottom);
+    }
+  }
+  return edges;
+}
 
 export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -193,10 +218,27 @@ export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
     let halfVisH = Math.tan(((camera.fov * Math.PI) / 180) / 2) * camera.position.z;
     let halfVisW = halfVisH * camera.aspect;
     let responsiveScale = TARGET_SCALE;
+    // Where the banner's title and tagline end, in canvas pixels. The drift
+    // keeps the blob to the right of the text, or below it when there is no
+    // room beside it (see updateMeshPosition), so the white text never sits on
+    // bright chrome.
+    const textBlock = container.parentElement?.querySelector(".project-hero-banner-text") ?? null;
+    let textRightPx = 0;
+    let textBottomPx = 0;
+    let canvasW = 1;
+    let canvasH = 1;
     const resize = () => {
       const w = container.clientWidth;
       const h = container.clientHeight;
       if (w === 0 || h === 0) return;
+      canvasW = w;
+      canvasH = h;
+      if (textBlock) {
+        const box = container.getBoundingClientRect();
+        const edges = textEdges(textBlock);
+        textRightPx = Math.max(0, edges.right - box.left);
+        textBottomPx = Math.max(0, edges.bottom - box.top);
+      }
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       halfVisH = Math.tan(((camera.fov * Math.PI) / 180) / 2) * camera.position.z;
@@ -205,8 +247,6 @@ export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
       renderer.setSize(w, h, false);
     };
     resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(container);
 
     // ── Animation state ──────────────────────────────────────────────
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -221,6 +261,10 @@ export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
     let rafId = 0;
     let looping = false;
     let onScreen = true;
+    // The visitor's pause button (see lib/motionPreference).
+    let paused = isMotionPaused();
+    // Loading already paused shows the merged blob, not the first frame of the intro.
+    const skipIntro = reducedMotion || paused;
 
     // Per-ball phase offsets — deterministic so SSR and CSR match.
     const phases: number[] = [];
@@ -388,8 +432,23 @@ export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
       // Normalised drift in ~[-1, 1], placed as a fraction of the visible frustum.
       const dxN = 0.68 * Math.sin(t * 0.09) + 0.32 * Math.sin(t * 0.16 + 1.4);
       const dyN = 0.7 * Math.sin(t * 0.12 + 3.7) + 0.3 * Math.cos(t * 0.08 + 1.65);
-      const x = halfVisW * (xAnchorFrac + xDriftFrac * dxN);
-      const y = halfVisH * (yAnchorFrac + yDriftFrac * dyN);
+      // Drift band for the blob's centre, as fractions of the half-width. Its
+      // left end moves right until the blob clears the text.
+      const reach = BLOB_REACH * responsiveScale;
+      const hi = xAnchorFrac + xDriftFrac;
+      const designLo = xAnchorFrac - xDriftFrac;
+      const clear = (textRightPx / canvasW) * 2 - 1 + reach / halfVisW;
+      const fitsBeside = clear <= hi - MIN_DRIFT_BAND;
+      const lo = fitsBeside ? Math.max(designLo, clear) : designLo;
+      const x = halfVisW * (lo + ((hi - lo) * (dxN + 1)) / 2);
+      let y = halfVisH * (yAnchorFrac + yDriftFrac * dyN);
+      // No room beside the text (a long title on a phone): the blob sits below
+      // it instead, even where the banner's bottom edge crops it.
+      // (The camera sits at y = 0.1, so that is where the canvas centre is in world space.)
+      if (!fitsBeside) {
+        const textBottomY = camera.position.y + halfVisH * (1 - (textBottomPx / canvasH) * 2);
+        y = Math.min(y, textBottomY - reach);
+      }
       mcubes.position.set(x, y, 0);
     };
 
@@ -415,13 +474,14 @@ export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
       timer.update();
       const t = timer.getElapsed();
       // Reduced-motion: skip the converge intro (start fully merged) and the
-      // per-frame mesh drift. Keep the slow rotation (env reflections still
+      // per-frame mesh drift (the blob rests at its opening position, in the
+      // open right half, not at the canvas centre behind the text). Keep the slow rotation (env reflections still
       // glint subtly) and the field morph but at a fully-converged stance.
       // This matches the home hero's "quiet but alive" pattern (see
       // useHeroScene.ts:396-413). The earlier behavior froze the blob on one
       // frame, which read as broken to viewers who didn't realise macOS
       // Reduce Motion was on.
-      const introT = reducedMotion ? 1 : Math.min(1, t / INTRO_DUR);
+      const introT = skipIntro ? 1 : Math.min(1, t / INTRO_DUR);
       // Smoothstep convergence — slow at the start (droplets hang apart), fast
       // through the middle (they rush together), settling gently at the end.
       const converge = introT * introT * (3 - 2 * introT);
@@ -429,11 +489,11 @@ export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
         updateBalls(t, converge);
         lastMcUpdate = t;
       }
-      if (!reducedMotion) updateMeshPosition(t);
+      updateMeshPosition(reducedMotion ? 0 : t);
       // Scale eases to full a touch ahead of convergence so the droplets are
       // visible at near-full size as they merge (ease-out-cubic). responsiveScale
       // shrinks the blob on narrow banners so it never overruns the frame.
-      const scaleEase = reducedMotion ? 1 : 1 - Math.pow(1 - introT, 3);
+      const scaleEase = skipIntro ? 1 : 1 - Math.pow(1 - introT, 3);
       mcubes.scale.setScalar(responsiveScale * scaleEase);
       // Slow rotation drifts env reflections across the surface. Half-speed
       // under reduced motion so the surface still glints without ambushing
@@ -458,7 +518,8 @@ export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
       // (no intro, no drift, half-speed rotation) instead of freezing on one
       // frame. The IntersectionObserver still gates rAF on visibility for
       // everyone, so scrolled-away banners pause for power savings.
-      if (onScreen && !looping) {
+      const shouldRun = onScreen && !paused;
+      if (shouldRun && !looping) {
         looping = true;
         // Avoid a delta-jump on resume: `reset()` advances Timer's internal
         // reference time to "now" so the next `update()` produces a ~0 delta
@@ -466,7 +527,7 @@ export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
         // NOT zero out elapsed — it's specifically the resume hook.)
         timer.reset();
         rafId = requestAnimationFrame(animate);
-      } else if (!onScreen && looping) {
+      } else if (!shouldRun && looping) {
         looping = false;
         cancelAnimationFrame(rafId);
       }
@@ -475,6 +536,34 @@ export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
     // Loop kickstart for everyone. animate() picks the right motion mix based
     // on reducedMotion; sync() starts/stops based on IntersectionObserver.
     sync();
+    // Draws one frame while the loop is stopped.
+    const drawStill = () => {
+      if (looping) return;
+      // `reset()` keeps the elapsed time where it stopped, so the still frame
+      // shows the pose the blob paused in.
+      timer.reset();
+      animate();
+      cancelAnimationFrame(rafId);
+    };
+    // Paused from the start: draw a single still frame so the banner is not empty.
+    if (paused) drawStill();
+
+    // Resizing clears the canvas, and a stopped loop has nothing to repaint it,
+    // so every resize redraws a still frame. The title is also wider once its
+    // webfont lands, so the text is measured again then.
+    let mounted = true;
+    const onResize = () => {
+      if (!mounted) return;
+      resize();
+      drawStill();
+    };
+    const ro = new ResizeObserver(onResize);
+    ro.observe(container);
+    document.fonts.ready.then(onResize);
+    const unsubscribeMotion = subscribeMotionPaused(() => {
+      paused = isMotionPaused();
+      sync();
+    });
 
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -489,8 +578,10 @@ export default function ProjectBlobBanner({ accent }: ProjectBlobBannerProps) {
     // wires the Page Visibility API into the Timer for us.
 
     return () => {
+      mounted = false;
       looping = false;
       cancelAnimationFrame(rafId);
+      unsubscribeMotion();
       io.disconnect();
       timer.disconnect();
       ro.disconnect();
