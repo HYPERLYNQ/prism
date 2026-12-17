@@ -339,7 +339,7 @@ export const PROJECTS: Project[] = [
       images: [
         {
           src: "/work/krome/01-hero.webp",
-          alt: "krøme home page: real-time 3D cereal box and bowl on a table of stickers",
+          alt: "krøme home page: a real-time 3D cereal bowl seen from above, chrome letters spelling krøme floating in the milk, on a table of stickers",
           caption: "3D hero",
         },
         {
